@@ -241,9 +241,6 @@ int main(int argc, char *argv[]) {
         strcpy(host_buffer, ip_buffer);
     }
 
-    // Su alcune configurazioni localhost risolve in ipv6 o altro, forziamo coerenza col testo se necessario
-    // Ma getnameinfo è lo standard corretto.
-
     StampaInterfaccia(host_buffer, ip_buffer);
 
     closesocket(my_socket);
