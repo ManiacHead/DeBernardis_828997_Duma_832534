@@ -33,23 +33,19 @@ void clearwinsock() {
 #endif
 }
 
-// Strutture globali (come richiesto, usiamo quelle di protocol.h per logica, ma non per invio diretto)
 weather_response_t response;
 weather_request_t request;
 
 int port;
-char *server_addr_string = "localhost"; // Default server [cite: 139]
+char *server_addr_string = "localhost"; // Default server
 char type = 0;
 char city[MAX_CITY_LEN];
 
-// Funzione helper per stampare l'output formattato [cite: 88-92]
 void StampaInterfaccia(char* server_name, char* server_ip)
 {
-    // Formato richiesto: "Ricevuto risultato dal server <nomeserver> (ip <IP>)."
     printf("Ricevuto risultato dal server %s (ip %s). ", server_name, server_ip);
 
     if (response.status == 0) {
-        // Output specifico per tipo [cite: 89-92]
         switch (response.type)
         {
         case 't':
@@ -68,17 +64,17 @@ void StampaInterfaccia(char* server_name, char* server_ip)
     }
     else if (response.status == 1)
     {
-        printf("Città non disponibile\n"); // [cite: 97]
+        printf("Città non disponibile\n");
     }
     else if (response.status == 2)
     {
-        printf("Richiesta non valida\n"); // [cite: 98]
+        printf("Richiesta non valida\n");
     }
 }
 
 int main(int argc, char *argv[]) {
 
-    int server_port = SERVER_PORT; // Default 56700 [cite: 140]
+    int server_port = SERVER_PORT;
 
     // 1. Parsing argomenti
     for (int i = 1; i < argc; i++) {
@@ -92,7 +88,7 @@ int main(int argc, char *argv[]) {
         }
         else if(strcmp(argv[i], "-r") == 0 && i + 1 < argc)
         {
-            // Validazione formato richiesta "-r type city" [cite: 144, 145]
+            // Validazione formato richiesta "-r type city"
             char *input_req = argv[i + 1];
             char *first_space = strchr(input_req, ' ');
 
@@ -103,17 +99,14 @@ int main(int argc, char *argv[]) {
 
             // Verifica che il primo token sia lungo esattamente 1 carattere
             if ((first_space - input_req) != 1) {
-                printf("Richiesta non valida\n"); // Primo token > 1 char [cite: 145]
+                printf("Richiesta non valida\n");
                 return -1;
             }
 
             type = input_req[0];
-
-            // Copia città (tutto ciò che c'è dopo il primo spazio)
-            // Lo spazio è a first_space, quindi la città inizia a first_space + 1
             char *city_start = first_space + 1;
 
-            // Validazione lunghezza città LATO CLIENT [cite: 220, 226]
+            // Validazione lunghezza città
             if (strlen(city_start) >= MAX_CITY_LEN) {
                  printf("Errore: Il nome della città supera i 63 caratteri.\n");
                  return -1;
@@ -140,7 +133,7 @@ int main(int argc, char *argv[]) {
     }
     #endif
 
-    // 2. Creazione Socket UDP [cite: 5, 11]
+    // 2. Creazione Socket UDP
     int my_socket;
     my_socket = socket(PF_INET, SOCK_DGRAM, IPPROTO_UDP);
 
@@ -151,7 +144,7 @@ int main(int argc, char *argv[]) {
         return -1;
     }
 
-    // 3. Risoluzione DNS Server (Supporto Hostname e IP) [cite: 101, 215]
+    // 3. Risoluzione DNS Server
     struct hostent *he;
     struct sockaddr_in server_addr;
     memset(&server_addr, 0, sizeof(server_addr));
@@ -168,13 +161,11 @@ int main(int argc, char *argv[]) {
     // Copia l'indirizzo risolto nella struttura
     memcpy(&server_addr.sin_addr, he->h_addr_list[0], he->h_length);
 
-    // Popoliamo la struct request per uso interno (ma non la invieremo direttamente)
     request.type = type;
     strncpy(request.city, city, MAX_CITY_LEN - 1);
     request.city[MAX_CITY_LEN - 1] = '\0';
 
-    // 4. Serializzazione Manuale della Richiesta [cite: 57, 61]
-    // Buffer per invio: 1 byte (type) + N bytes (city) + 1 byte (terminatore)
+    // 4. Serializzazione Manuale della Richiesta
     char send_buffer[BUFFER_SIZE];
     int offset = 0;
 
@@ -183,11 +174,11 @@ int main(int argc, char *argv[]) {
     offset += sizeof(char);
 
     // Serializza City
-    int city_len = strlen(request.city) + 1; // +1 per \0
+    int city_len = strlen(request.city) + 1;
     memcpy(send_buffer + offset, request.city, city_len);
     offset += city_len;
 
-    // 5. Invio dati (sendto) [cite: 12, 76]
+    // 5. Invio dati (sendto)
     // Non usiamo connect, specifichiamo destinatario qui
     int bytes_sent = sendto(my_socket, send_buffer, offset, 0,
                             (struct sockaddr*)&server_addr, sizeof(server_addr));
@@ -200,7 +191,7 @@ int main(int argc, char *argv[]) {
         return -1;
     }
 
-    // 6. Ricezione dati (recvfrom) [cite: 12, 77]
+    // 6. Ricezione dati
     char recv_buffer[BUFFER_SIZE];
     struct sockaddr_in from_addr;
     socklen_t from_len = sizeof(from_addr);
@@ -215,8 +206,7 @@ int main(int argc, char *argv[]) {
         return -1;
     }
 
-    // 7. Deserializzazione Manuale della Risposta [cite: 48, 52]
-    // Formato atteso: status (4 bytes) | type (1 byte) | value (4 bytes float)
+    // 7. Deserializzazione Manuale della Risposta
     offset = 0;
 
     // Deserializza Status (Network to Host Order)
@@ -229,7 +219,7 @@ int main(int argc, char *argv[]) {
     memcpy(&response.type, recv_buffer + offset, sizeof(char));
     offset += sizeof(char);
 
-    // Deserializza Value (Float) [cite: 52, 53]
+    // Deserializza Value (Float)
     // Copia i byte in un intero temporaneo, converti endianness, copia in float
     uint32_t net_value_int;
     uint32_t host_value_int;
@@ -237,19 +227,17 @@ int main(int argc, char *argv[]) {
     host_value_int = ntohl(net_value_int);
     memcpy(&response.value, &host_value_int, sizeof(float));
 
-    // 8. Risoluzione DNS Inversa per Output [cite: 100, 104]
-    // Dobbiamo stampare <nomeserver> e <IP> basandoci su chi ha risposto
+    // 8. Risoluzione DNS Inversa per Output
     char host_buffer[NI_MAXHOST];
     char ip_buffer[INET_ADDRSTRLEN];
 
     // Ottieni IP stringa
     inet_ntop(AF_INET, &(from_addr.sin_addr), ip_buffer, INET_ADDRSTRLEN);
 
-    // Ottieni Hostname (Reverse Lookup)
+    // Ottieni Hostname
     if (getnameinfo((struct sockaddr*)&from_addr, sizeof(from_addr),
                     host_buffer, sizeof(host_buffer),
                     NULL, 0, 0) != 0) {
-        // Fallback se il DNS fallisce: usa l'IP come nome
         strcpy(host_buffer, ip_buffer);
     }
 
